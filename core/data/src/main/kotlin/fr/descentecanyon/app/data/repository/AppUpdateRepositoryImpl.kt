@@ -33,7 +33,7 @@ class AppUpdateRepositoryImpl @Inject constructor(@param:ApplicationContext priv
         try {
             val path = "/api/app/update"
             val authHeader = SignatureUtils.generateHmacAuthHeader(context, path)
-            val url = URL("$baseUrl$path")
+            val url = URL("$baseUrl$path?channel=v3")
 
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"

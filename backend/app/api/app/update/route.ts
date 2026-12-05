@@ -8,6 +8,12 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized APK signature' }, { status: 403 });
   }
 
+  // Legacy v2 clients call /api/app/update without channel=v3 and use a different signing key.
+  // Return 404 so v2 stays functional without prompting an uninstallable cross-key update.
+  if (req.nextUrl.searchParams.get('channel') !== 'v3') {
+    return NextResponse.json({ message: 'No release available for legacy channel' }, { status: 404 });
+  }
+
   const latest = await getLatestRelease();
   if (!latest) {
     return NextResponse.json({ message: 'No release available' }, { status: 404 });
