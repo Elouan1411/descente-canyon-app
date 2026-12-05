@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Star
@@ -93,6 +94,9 @@ fun CanyonSummaryCard(
     plannedOn: LocalDate? = null,
     /** The flow estimate of the day the list is about (today, or the day of the stay). */
     estimate: DailyDebitPrediction? = null,
+    /** Optional folder assignment button shown on the favorites screen. */
+    onManageFoldersClick: (() -> Unit)? = null,
+    isInFolder: Boolean = false,
 ) {
     val colors = LocalDcColors.current
     val spacing = LocalDcSpacing.current
@@ -162,7 +166,7 @@ fun CanyonSummaryCard(
                 info?.let { InfoLabel(it) }
             }
             val hasBadges = plannedOn != null || estimate?.ordinalLevel != null || canyon.dernierDebit != null || isDescended
-            if (canyon.interet != null || hasBadges || onFavoriteClick != null) {
+            if (canyon.interet != null || hasBadges || onFavoriteClick != null || onManageFoldersClick != null) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = spacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
@@ -171,6 +175,16 @@ fun CanyonSummaryCard(
                     Spacer(modifier = Modifier.weight(1f).widthIn(min = spacing.sm))
                     if (hasBadges) {
                         CardBadges(canyon = canyon, plannedOn = plannedOn, isDescended = isDescended, estimate = estimate)
+                    }
+                    onManageFoldersClick?.let { onClickFolders ->
+                        IconButton(onClick = onClickFolders, modifier = Modifier.size(36.dp)) {
+                            Icon(
+                                imageVector = Icons.Default.FolderOpen,
+                                contentDescription = stringResource(R.string.favorite_folder_manage_title),
+                                modifier = Modifier.size(20.dp),
+                                tint = if (isInFolder) MaterialTheme.colorScheme.primary else colors.textSecondary,
+                            )
+                        }
                     }
                     onFavoriteClick?.let { FavoriteButton(isFavorite = isFavorite, onClick = it, size = 36.dp) }
                 }

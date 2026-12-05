@@ -7,6 +7,7 @@ import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.error.suspendRunCatching
 import fr.descentecanyon.app.domain.model.CanyonSummary
 import fr.descentecanyon.app.domain.model.DailyDebitPrediction
+import fr.descentecanyon.app.domain.model.FavoriteFolder
 import fr.descentecanyon.app.domain.model.SharedContent
 import fr.descentecanyon.app.domain.repository.DebitPredictionRepository
 import fr.descentecanyon.app.domain.repository.DebitRepository
@@ -48,13 +49,17 @@ internal fun List<CanyonSummary>.sortedFor(sort: FavoritesSort): List<CanyonSumm
 }
 
 data class FavoritesUiState(
-    /** Favorites shown: every one, or those never descended when [toDoOnly]. */
+    /** Favorites shown after folder, to-do, and sort filters. */
     val favorites: List<CanyonSummary> = emptyList(),
     val sort: FavoritesSort = FavoritesSort.ADDED,
     /** Favorites already in the logbook. */
     val descendedIds: Set<Int> = emptySet(),
     /** Only the favorites never descended: the canyons still to do. */
     val toDoOnly: Boolean = false,
+    /** Custom favorite folders created locally. */
+    val folders: List<FavoriteFolder> = emptyList(),
+    val selectedFolderId: Int? = null,
+    val canyonFolderMap: Map<Int, Set<Int>> = emptyMap(),
     /** How many favorites there are in all, whatever the filter. */
     val totalCount: Int = 0,
     val isLoading: Boolean = false,
@@ -84,9 +89,11 @@ class FavoritesViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(FavoritesUiState())
     val uiState: StateFlow<FavoritesUiState> = _uiState.asStateFlow()
     private var unsorted: List<CanyonSummary> = emptyList()
+    private var removedFavoriteFolders: Set<Int> = emptySet()
 
     init {
         loadFavorites()
+        observeFolders()
         observeEstimates()
         viewModelScope.launch {
             shareRepository.observeAvailable().collect { available -> _uiState.update { it.copy(canShareList = available) } }
@@ -100,11 +107,13 @@ class FavoritesViewModel @Inject constructor(
 
     /** A short link of the favorites shown (the filter and order on screen), for a stage, a club, a friend. */
     fun shareList() {
-        val ids = _uiState.value.favorites.map { it.id }
-        if (ids.isEmpty() || _uiState.value.isSharingList) return
+        val state = _uiState.value
+        val ids = state.favorites.map { it.id }
+        if (ids.isEmpty() || state.isSharingList) return
+        val folderTitle = state.selectedFolderId?.let { id -> state.folders.firstOrNull { it.id == id }?.name }.orEmpty()
         _uiState.update { it.copy(isSharingList = true, shareListFailed = false) }
         viewModelScope.launch {
-            val published = shareRepository.publish(SharedContent.CanyonList(title = "", canyonIds = ids)).getOrNull()
+            val published = shareRepository.publish(SharedContent.CanyonList(title = folderTitle, canyonIds = ids)).getOrNull()
             _uiState.update { it.copy(isSharingList = false, sharedListUrl = published?.url, shareListFailed = published == null) }
         }
     }
@@ -129,6 +138,22 @@ class FavoritesViewModel @Inject constructor(
                     unsorted = favorites
                     _uiState.update { it.copy(isLoading = false, error = null).withShownFavorites() }
                 }
+        }
+    }
+
+    private fun observeFolders() {
+        viewModelScope.launch {
+            favoritesRepository.getFolders().collect { folders ->
+                _uiState.update { state ->
+                    val validSelectedId = state.selectedFolderId?.takeIf { selected -> folders.any { it.id == selected } }
+                    state.copy(folders = folders, selectedFolderId = validSelectedId).withShownFavorites()
+                }
+            }
+        }
+        viewModelScope.launch {
+            favoritesRepository.getAllCanyonFolderMap().collect { folderMap ->
+                _uiState.update { it.copy(canyonFolderMap = folderMap).withShownFavorites() }
+            }
         }
     }
 
@@ -157,26 +182,80 @@ class FavoritesViewModel @Inject constructor(
         _uiState.update { it.copy(toDoOnly = !it.toDoOnly).withShownFavorites() }
     }
 
+    fun selectFolder(folderId: Int?) {
+        _uiState.update { it.copy(selectedFolderId = folderId).withShownFavorites() }
+    }
+
+    fun createFolder(name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            suspendRunCatching { favoritesRepository.createFolder(trimmed) }
+        }
+    }
+
+    fun deleteFolder(folderId: Int) {
+        viewModelScope.launch {
+            suspendRunCatching { favoritesRepository.deleteFolder(folderId) }
+            if (_uiState.value.selectedFolderId == folderId) {
+                selectFolder(null)
+            }
+        }
+    }
+
+    fun toggleCanyonInFolder(canyonId: Int, folderId: Int) {
+        val currentlyAssigned = _uiState.value.canyonFolderMap[canyonId]?.contains(folderId) == true
+        viewModelScope.launch {
+            suspendRunCatching {
+                if (currentlyAssigned) {
+                    favoritesRepository.removeCanyonFromFolder(canyonId, folderId)
+                } else {
+                    favoritesRepository.addCanyonToFolder(canyonId, folderId)
+                }
+            }
+        }
+    }
+
     private fun FavoritesUiState.withShownFavorites(): FavoritesUiState = copy(
-        favorites = unsorted.filter { !toDoOnly || it.id !in descendedIds }.sortedFor(sort),
+        favorites = unsorted
+            .filter { canyon ->
+                val matchesFolder = selectedFolderId == null || canyonFolderMap[canyon.id]?.contains(selectedFolderId) == true
+                val matchesTodo = !toDoOnly || canyon.id !in descendedIds
+                matchesFolder && matchesTodo
+            }
+            .sortedFor(sort),
         totalCount = unsorted.size,
     )
 
     fun removeFavorite(canyon: CanyonSummary) {
+        val previousFolders = _uiState.value.canyonFolderMap[canyon.id].orEmpty()
         viewModelScope.launch {
             suspendRunCatching { favoritesRepository.removeFavorite(canyon.id) }
-                .onSuccess { _uiState.update { it.copy(removedFavorite = canyon) } }
+                .onSuccess {
+                    removedFavoriteFolders = previousFolders
+                    _uiState.update { it.copy(removedFavorite = canyon) }
+                }
                 .onFailure { _uiState.update { it.copy(error = UiText.res(R.string.favorite_remove_error)) } }
         }
     }
 
     fun undoRemoveFavorite() {
         val removed = _uiState.value.removedFavorite ?: return
+        val foldersToRestore = removedFavoriteFolders
+        removedFavoriteFolders = emptySet()
         _uiState.update { it.copy(removedFavorite = null) }
-        viewModelScope.launch { suspendRunCatching { favoritesRepository.addFavorite(removed.id) } }
+        viewModelScope.launch {
+            suspendRunCatching {
+                favoritesRepository.addFavorite(removed.id)
+                foldersToRestore.forEach { folderId ->
+                    favoritesRepository.addCanyonToFolder(removed.id, folderId)
+                }
+            }
+        }
     }
 
     fun onRemovedFavoriteShown() {
+        removedFavoriteFolders = emptySet()
         _uiState.update { it.copy(removedFavorite = null) }
     }
 

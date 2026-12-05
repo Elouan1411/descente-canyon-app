@@ -60,7 +60,12 @@ class CanyonRepositoryDetailTest {
             canyonChainDao = catalog.canyonChainDao(),
             localStore = localStore,
             scraper = CanyonScraper(siteClient),
-            favoritesRepository = FavoritesRepositoryImpl(user.favoriteDao(), catalog.canyonDao()),
+            favoritesRepository = FavoritesRepositoryImpl(
+                userDatabase = user,
+                favoriteDao = user.favoriteDao(),
+                favoriteFolderDao = user.favoriteFolderDao(),
+                canyonDao = catalog.canyonDao(),
+            ),
             connectivityObserver = object : ConnectivityObserver {
                 override fun observe(): Flow<Boolean> = flowOf(online)
                 override fun isCurrentlyOnline(): Boolean = online

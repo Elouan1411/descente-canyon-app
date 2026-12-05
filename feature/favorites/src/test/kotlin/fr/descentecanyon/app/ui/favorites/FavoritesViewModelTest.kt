@@ -4,6 +4,7 @@ import fr.descentecanyon.app.domain.model.CanyonDebitPredictions
 import fr.descentecanyon.app.domain.model.CanyonSummary
 import fr.descentecanyon.app.domain.model.DailyDebitPrediction
 import fr.descentecanyon.app.domain.model.Debit
+import fr.descentecanyon.app.domain.model.FavoriteFolder
 import fr.descentecanyon.app.domain.model.NiveauDebit
 import fr.descentecanyon.app.domain.model.PredictedDebitLevel
 import fr.descentecanyon.app.domain.model.PublishedShare
@@ -37,7 +38,12 @@ class FavoritesViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private val favoritesRepository = mockk<FavoritesRepository>(relaxUnitFun = true)
+    private val folders = MutableStateFlow<List<FavoriteFolder>>(emptyList())
+    private val canyonFolderMap = MutableStateFlow<Map<Int, Set<Int>>>(emptyMap())
+    private val favoritesRepository = mockk<FavoritesRepository>(relaxUnitFun = true) {
+        every { getFolders() } returns folders
+        every { getAllCanyonFolderMap() } returns canyonFolderMap
+    }
     private val latestDebits = MutableStateFlow<Map<Int, Debit>>(emptyMap())
     private val debitRepository = mockk<DebitRepository> {
         every { observeLatestKnownDebits(any()) } returns latestDebits
@@ -188,5 +194,25 @@ class FavoritesViewModelTest {
         assertEquals(SharedContent.CanyonList("", shown), shares.published.single())
         viewModel.sharedListHandled()
         assertEquals(null, viewModel.uiState.value.sharedListUrl)
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `selecting a custom folder filters favorites and shares with folder name`() = runTest {
+        every { favoritesRepository.getFavorites() } returns MutableStateFlow(listOf(summary(7), summary(8), summary(9)))
+        folders.value = listOf(FavoriteFolder(id = 1, name = "Weekend", canyonCount = 2))
+        canyonFolderMap.value = mapOf(7 to setOf(1), 9 to setOf(1))
+
+        val viewModel = FavoritesViewModel(favoritesRepository, debitRepository, logbookRepository, debitPredictionRepository, shares)
+        advanceUntilIdle()
+        assertEquals(listOf(7, 8, 9), viewModel.uiState.value.favorites.map { it.id })
+
+        viewModel.selectFolder(1)
+        advanceUntilIdle()
+        assertEquals(listOf(7, 9), viewModel.uiState.value.favorites.map { it.id })
+
+        viewModel.shareList()
+        advanceUntilIdle()
+        assertEquals(SharedContent.CanyonList("Weekend", listOf(7, 9)), shares.published.single())
     }
 }
