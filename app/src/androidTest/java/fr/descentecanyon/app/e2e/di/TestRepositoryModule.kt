@@ -19,9 +19,14 @@ import fr.descentecanyon.app.data.repository.RecentCanyonsRepositoryImpl
 import fr.descentecanyon.app.data.repository.SeasonalityRepositoryImpl
 import fr.descentecanyon.app.data.repository.StayRepositoryImpl
 import fr.descentecanyon.app.di.RepositoryModule
+import fr.descentecanyon.app.domain.model.AppUpdateInfo
+import fr.descentecanyon.app.domain.model.CanyonPdf
+import fr.descentecanyon.app.domain.repository.AccessPassRepository
 import fr.descentecanyon.app.domain.repository.AccidentReportRepository
+import fr.descentecanyon.app.domain.repository.AppUpdateRepository
 import fr.descentecanyon.app.domain.repository.AuthRepository
 import fr.descentecanyon.app.domain.repository.CanyonNotesRepository
+import fr.descentecanyon.app.domain.repository.CanyonPdfRepository
 import fr.descentecanyon.app.domain.repository.CanyonRepository
 import fr.descentecanyon.app.domain.repository.DebitPredictionRepository
 import fr.descentecanyon.app.domain.repository.DebitRepository
@@ -62,6 +67,8 @@ import fr.descentecanyon.app.e2e.fakes.FakePlaceSearchRepository
 import fr.descentecanyon.app.e2e.fakes.FakeSiteAccountRepository
 import fr.descentecanyon.app.e2e.fakes.FakeWeatherRepository
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /** Network-backed repositories are faked; purely local ones keep their real implementation. */
 @Module
@@ -154,4 +161,29 @@ object TestRepositoryModule {
     /** The real file shipped in the app: the months of a canyon do not depend on the network. */
     @Provides @Singleton
     fun provideSeasonalityRepository(impl: SeasonalityRepositoryImpl): SeasonalityRepository = impl
+
+    @Provides @Singleton
+    fun provideAccessPassRepository(): AccessPassRepository = object : AccessPassRepository {
+        override fun isAppUnlocked(): Boolean = true
+        override suspend fun verifyAndUnlockApp(password: String): Result<Unit> = Result.success(Unit)
+    }
+
+    @Provides @Singleton
+    fun provideAppUpdateRepository(): AppUpdateRepository = object : AppUpdateRepository {
+        override suspend fun checkForUpdate(): Result<AppUpdateInfo?> = Result.success(null)
+        override suspend fun downloadAndInstallApk(updateInfo: AppUpdateInfo, onProgress: (Float) -> Unit): Result<Unit> =
+            Result.success(Unit)
+    }
+
+    @Provides @Singleton
+    fun provideCanyonPdfRepository(): CanyonPdfRepository = object : CanyonPdfRepository {
+        override fun getCurrentInstallationId(): String = "e2e-test-device"
+        override fun getPdfsForCanyon(canyonId: Int): Flow<List<CanyonPdf>> = flowOf(emptyList())
+        override suspend fun syncPdfsForCanyon(canyonId: Int): Result<Unit> = Result.success(Unit)
+        override suspend fun uploadPdf(canyonId: Int, fileUriString: String, fileName: String, fileSize: Long): Result<CanyonPdf> =
+            Result.failure(UnsupportedOperationException())
+        override suspend fun downloadPdfFile(pdf: CanyonPdf): Result<String> = Result.failure(UnsupportedOperationException())
+        override suspend fun deletePdf(pdf: CanyonPdf): Result<Unit> = Result.success(Unit)
+        override fun openPdfWithExternalApp(pdf: CanyonPdf): Result<Unit> = Result.success(Unit)
+    }
 }

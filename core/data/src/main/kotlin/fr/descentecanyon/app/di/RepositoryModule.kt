@@ -4,9 +4,12 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import fr.descentecanyon.app.data.repository.AccessPassRepositoryImpl
 import fr.descentecanyon.app.data.repository.AccidentReportRepositoryImpl
+import fr.descentecanyon.app.data.repository.AppUpdateRepositoryImpl
 import fr.descentecanyon.app.data.repository.AuthRepositoryImpl
 import fr.descentecanyon.app.data.repository.CanyonNotesRepositoryImpl
+import fr.descentecanyon.app.data.repository.CanyonPdfRepositoryImpl
 import fr.descentecanyon.app.data.repository.CanyonRepositoryImpl
 import fr.descentecanyon.app.data.repository.DebitPredictionRepositoryImpl
 import fr.descentecanyon.app.data.repository.DebitRepositoryImpl
@@ -32,9 +35,12 @@ import fr.descentecanyon.app.data.repository.SeasonalityRepositoryImpl
 import fr.descentecanyon.app.data.repository.SiteAccountRepositoryImpl
 import fr.descentecanyon.app.data.repository.StayRepositoryImpl
 import fr.descentecanyon.app.data.repository.WeatherRepositoryImpl
+import fr.descentecanyon.app.domain.repository.AccessPassRepository
 import fr.descentecanyon.app.domain.repository.AccidentReportRepository
+import fr.descentecanyon.app.domain.repository.AppUpdateRepository
 import fr.descentecanyon.app.domain.repository.AuthRepository
 import fr.descentecanyon.app.domain.repository.CanyonNotesRepository
+import fr.descentecanyon.app.domain.repository.CanyonPdfRepository
 import fr.descentecanyon.app.domain.repository.CanyonRepository
 import fr.descentecanyon.app.domain.repository.DebitPredictionRepository
 import fr.descentecanyon.app.domain.repository.DebitRepository
@@ -177,4 +183,16 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindSeasonalityRepository(impl: SeasonalityRepositoryImpl): SeasonalityRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAccessPassRepository(impl: AccessPassRepositoryImpl): AccessPassRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAppUpdateRepository(impl: AppUpdateRepositoryImpl): AppUpdateRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCanyonPdfRepository(impl: CanyonPdfRepositoryImpl): CanyonPdfRepository
 }

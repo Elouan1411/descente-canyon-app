@@ -32,10 +32,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,8 +65,11 @@ import fr.descentecanyon.app.core.ui.R
 import fr.descentecanyon.app.domain.error.suspendRunCatching
 import fr.descentecanyon.app.domain.model.AppCanyons
 import fr.descentecanyon.app.domain.model.AppLinks
+import fr.descentecanyon.app.domain.model.AppUpdateInfo
 import fr.descentecanyon.app.domain.model.ThemeMode
+import fr.descentecanyon.app.domain.repository.AccessPassRepository
 import fr.descentecanyon.app.domain.repository.AppServerRepository
+import fr.descentecanyon.app.domain.repository.AppUpdateRepository
 import fr.descentecanyon.app.domain.repository.PreferencesRepository
 import fr.descentecanyon.app.domain.usecase.EndOutingUseCase
 import fr.descentecanyon.app.map.LocalMapStyleUri
@@ -73,6 +78,7 @@ import fr.descentecanyon.app.map.MAP_TOPO_STYLE_URI
 import fr.descentecanyon.app.perf.PerformanceTrace
 import fr.descentecanyon.app.startup.AppStartupCoordinator
 import fr.descentecanyon.app.startup.StartupLaunchMode
+import fr.descentecanyon.app.ui.activation.AppActivationDialog
 import fr.descentecanyon.app.ui.common.LocalAppLinks
 import fr.descentecanyon.app.ui.common.shareOutingBackMessage
 import fr.descentecanyon.app.ui.design.LocalDcColors
@@ -92,6 +98,7 @@ import fr.descentecanyon.app.ui.onboarding.LocalHintOverlay
 import fr.descentecanyon.app.ui.onboarding.LocalOnboarding
 import fr.descentecanyon.app.ui.test.TestTags
 import fr.descentecanyon.app.ui.theme.DescenteCanyonTheme
+import fr.descentecanyon.app.ui.update.AppUpdateDialog
 import fr.descentecanyon.app.ui.welcome.OnboardingTourScreen
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -113,6 +120,10 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var appLinks: AppLinks
 
     @Inject lateinit var appServerRepository: AppServerRepository
+
+    @Inject lateinit var accessPassRepository: AccessPassRepository
+
+    @Inject lateinit var appUpdateRepository: AppUpdateRepository
 
     private val incomingLaunchTargets = MutableSharedFlow<AppLaunchTarget>(extraBufferCapacity = 1)
 
@@ -167,6 +178,8 @@ class MainActivity : ComponentActivity() {
                 ) {
                     AppStartupScreen(
                         appStartupCoordinator = appStartupCoordinator,
+                        accessPassRepository = accessPassRepository,
+                        appUpdateRepository = appUpdateRepository,
                         initialLaunchTarget = initialLaunchTarget,
                         incomingLaunchTargets = incomingLaunchTargets,
                         installLinkTarget = installLinkTarget,
@@ -203,10 +216,38 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AppStartupScreen(
     appStartupCoordinator: AppStartupCoordinator,
+    accessPassRepository: AccessPassRepository,
+    appUpdateRepository: AppUpdateRepository,
     initialLaunchTarget: AppLaunchTarget,
     incomingLaunchTargets: MutableSharedFlow<AppLaunchTarget>,
     installLinkTarget: MutableStateFlow<AppLaunchTarget?>,
 ) {
+    val scope = rememberCoroutineScope()
+    var isAppUnlocked by remember { mutableStateOf(accessPassRepository.isAppUnlocked()) }
+    var isVerifyingPass by remember { mutableStateOf(false) }
+    var passError by remember { mutableStateOf<String?>(null) }
+
+    if (!isAppUnlocked) {
+        AppActivationDialog(
+            isVerifying = isVerifyingPass,
+            errorMessage = passError,
+            onVerifyClick = { password ->
+                isVerifyingPass = true
+                passError = null
+                scope.launch {
+                    val result = accessPassRepository.verifyAndUnlockApp(password)
+                    isVerifyingPass = false
+                    if (result.isSuccess) {
+                        isAppUnlocked = true
+                    } else {
+                        passError = result.exceptionOrNull()?.message
+                    }
+                }
+            },
+        )
+        return
+    }
+
     val retryVersion = remember { mutableIntStateOf(0) }
     val startupState by produceState<StartupUiState>(
         initialValue = StartupUiState.Resolving,
@@ -283,6 +324,7 @@ private fun AppStartupScreen(
                 }
             }
             MainScreen(
+                appUpdateRepository = appUpdateRepository,
                 initialLaunchTarget = initialLaunchTarget,
                 incomingLaunchTargets = incomingLaunchTargets,
                 installLinkTarget = installLinkTarget,
@@ -328,10 +370,42 @@ private const val DARK_NAVIGATION_SCRIM = 0x801B1B1B.toInt()
 
 @Composable
 private fun MainScreen(
+    appUpdateRepository: AppUpdateRepository,
     initialLaunchTarget: AppLaunchTarget,
     incomingLaunchTargets: MutableSharedFlow<AppLaunchTarget>,
     installLinkTarget: MutableStateFlow<AppLaunchTarget?>,
 ) {
+    val updateScope = rememberCoroutineScope()
+    var updateInfoState by remember { mutableStateOf<AppUpdateInfo?>(null) }
+    var isDownloadingUpdate by remember { mutableStateOf(false) }
+    var updateDownloadProgress by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(Unit) {
+        val result = appUpdateRepository.checkForUpdate()
+        if (result.isSuccess) {
+            updateInfoState = result.getOrNull()
+        }
+    }
+
+    updateInfoState?.let { updateInfo ->
+        AppUpdateDialog(
+            updateInfo = updateInfo,
+            isDownloading = isDownloadingUpdate,
+            downloadProgress = updateDownloadProgress,
+            onUpdateClick = {
+                isDownloadingUpdate = true
+                updateScope.launch {
+                    appUpdateRepository.downloadAndInstallApk(
+                        updateInfo = updateInfo,
+                        onProgress = { progress -> updateDownloadProgress = progress },
+                    )
+                    isDownloadingUpdate = false
+                }
+            },
+            onDismissRequest = { updateInfoState = null },
+        )
+    }
+
     androidx.compose.runtime.LaunchedEffect(Unit) {
         PerformanceTrace.logEvent("main_screen_visible")
     }

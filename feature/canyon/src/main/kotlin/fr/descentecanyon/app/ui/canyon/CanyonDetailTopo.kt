@@ -55,6 +55,10 @@ internal fun LazyListScope.topoItems(detail: CanyonDetail, onShowMap: (() -> Uni
     item(key = "community_tracks") {
         CommunityTracksSection(canyonName = detail.canyon.nom, onShowMap = onShowMap, modifier = sectionModifier)
     }
+    // Private documents shared within the password-protected app version.
+    item(key = "private_documents") {
+        CanyonPdfSection(modifier = sectionModifier)
+    }
     detail.accesAval?.let { text ->
         item {
             CollapsibleSection(
