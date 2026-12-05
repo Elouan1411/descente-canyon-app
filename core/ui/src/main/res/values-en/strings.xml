@@ -2009,4 +2009,55 @@ Search for a canyon and add it to your favorites.</string>
     <string name="settings_offline_maps_total">%1$s on the phone</string>
     <string name="settings_offline_map_outing">Planned outing</string>
     <string name="settings_offline_map_delete">Remove the map of %1$s</string>
+
+    <!-- Password activation -->
+    <string name="activation_title">Activation required</string>
+    <string name="activation_subtitle">Enter the access password to unlock the application.</string>
+    <string name="activation_password_label">Password</string>
+    <string name="activation_show_password">Show</string>
+    <string name="activation_hide_password">Hide</string>
+    <string name="activation_submit">Unlock application</string>
+
+    <!-- Private in-app updates -->
+    <string name="update_dialog_title">Update available</string>
+    <string name="update_dialog_version">Version %1$s</string>
+    <string name="update_dialog_button">Update</string>
+    <string name="update_dialog_later">Later</string>
+    <string name="update_dialog_downloading">Downloading… %1$d%%</string>
+
+    <!-- Private canyon documents -->
+    <string name="pdf_community_documents">Shared documents</string>
+    <string name="pdf_add_button">Add file</string>
+    <string name="pdf_download">Download</string>
+    <string name="pdf_open">Open</string>
+    <string name="pdf_delete">Delete</string>
+    <string name="pdf_delete_confirm_title">Delete document?</string>
+    <string name="pdf_delete_confirm_message">Do you really want to delete \"%1$s\"? This action cannot be undone.</string>
+    <string name="pdf_delete_success">Document deleted.</string>
+    <string name="pdf_delete_error">Error while deleting document.</string>
+    <string name="pdf_downloaded_tag">Available offline</string>
+    <string name="pdf_online_tag">Online</string>
+    <string name="pdf_error_limit_100mb">The selected file exceeds the 100 MB limit.</string>
+    <string name="pdf_upload_success">File uploaded successfully.</string>
+    <string name="pdf_upload_error">Error while uploading file.</string>
+    <string name="pdf_download_error">Error while downloading file.</string>
+    <string name="pdf_open_error">Unable to open this file on this device.</string>
+    <string name="pdf_no_documents">No shared documents yet.</string>
+    <string name="pdf_sync">Sync</string>
+    <string name="pdf_download_to_preview">Download to preview document</string>
+    <string name="pdf_fullscreen">Fullscreen</string>
+    <string name="pdf_open_external_hint">Open this file in a compatible application.</string>
+    <string name="pdf_preview_unsupported">Format not supported for inline preview.</string>
+
+    <!-- Custom favorite folders -->
+    <string name="favorite_folder_all">All favorites</string>
+    <string name="favorite_folder_create">New folder</string>
+    <string name="favorite_folder_create_title">Create folder</string>
+    <string name="favorite_folder_create_action">Create</string>
+    <string name="favorite_folder_name_hint">Folder name</string>
+    <string name="favorite_folder_manage_title">Folders</string>
+    <string name="favorite_folder_none">No folders created yet.</string>
+    <string name="favorite_folder_empty">No canyons in this folder.</string>
+    <string name="favorite_folder_delete_title">Delete folder</string>
+    <string name="favorite_folder_delete_confirm">Do you really want to delete the folder \"%1$s\"? Favorites will not be removed.</string>
 </resources>

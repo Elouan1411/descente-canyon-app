@@ -2059,4 +2059,55 @@ Recherchez un canyon et ajoutez-le à vos favoris.</string>
     <string name="settings_offline_maps_total">%1$s sur le téléphone</string>
     <string name="settings_offline_map_outing">Sortie prévue</string>
     <string name="settings_offline_map_delete">Supprimer la carte de %1$s</string>
+
+    <!-- Activation par mot de passe -->
+    <string name="activation_title">Activation requise</string>
+    <string name="activation_subtitle">Entrez le mot de passe d\'accès pour déverrouiller l\'application.</string>
+    <string name="activation_password_label">Mot de passe</string>
+    <string name="activation_show_password">Afficher</string>
+    <string name="activation_hide_password">Masquer</string>
+    <string name="activation_submit">Activer l\'application</string>
+
+    <!-- Mises à jour privées -->
+    <string name="update_dialog_title">Mise à jour disponible</string>
+    <string name="update_dialog_version">Version %1$s</string>
+    <string name="update_dialog_button">Mettre à jour</string>
+    <string name="update_dialog_later">Plus tard</string>
+    <string name="update_dialog_downloading">Téléchargement… %1$d%%</string>
+
+    <!-- Documents privés par canyon -->
+    <string name="pdf_community_documents">Documents partagés</string>
+    <string name="pdf_add_button">Ajouter un fichier</string>
+    <string name="pdf_download">Télécharger</string>
+    <string name="pdf_open">Ouvrir</string>
+    <string name="pdf_delete">Supprimer</string>
+    <string name="pdf_delete_confirm_title">Supprimer le document ?</string>
+    <string name="pdf_delete_confirm_message">Voulez-vous vraiment supprimer « %1$s » ? Cette action est définitive.</string>
+    <string name="pdf_delete_success">Document supprimé.</string>
+    <string name="pdf_delete_error">Erreur lors de la suppression.</string>
+    <string name="pdf_downloaded_tag">Disponible hors ligne</string>
+    <string name="pdf_online_tag">En ligne</string>
+    <string name="pdf_error_limit_100mb">Le fichier sélectionné dépasse la limite maximale de 100 Mo.</string>
+    <string name="pdf_upload_success">Fichier envoyé avec succès.</string>
+    <string name="pdf_upload_error">Erreur lors de l\'envoi du fichier.</string>
+    <string name="pdf_download_error">Erreur lors du téléchargement du fichier.</string>
+    <string name="pdf_open_error">Impossible d\'ouvrir ce fichier sur l\'appareil.</string>
+    <string name="pdf_no_documents">Aucun document partagé pour le moment.</string>
+    <string name="pdf_sync">Synchroniser</string>
+    <string name="pdf_download_to_preview">Télécharger pour afficher le document</string>
+    <string name="pdf_fullscreen">Plein écran</string>
+    <string name="pdf_open_external_hint">Ouvrez ce fichier dans une application compatible.</string>
+    <string name="pdf_preview_unsupported">Format non pris en charge pour la prévisualisation.</string>
+
+    <!-- Dossiers personnalisés de favoris -->
+    <string name="favorite_folder_all">Tous les favoris</string>
+    <string name="favorite_folder_create">Nouveau dossier</string>
+    <string name="favorite_folder_create_title">Créer un dossier</string>
+    <string name="favorite_folder_create_action">Créer</string>
+    <string name="favorite_folder_name_hint">Nom du dossier</string>
+    <string name="favorite_folder_manage_title">Dossiers</string>
+    <string name="favorite_folder_none">Aucun dossier créé.</string>
+    <string name="favorite_folder_empty">Aucun canyon dans ce dossier.</string>
+    <string name="favorite_folder_delete_title">Supprimer le dossier</string>
+    <string name="favorite_folder_delete_confirm">Voulez-vous vraiment supprimer le dossier « %1$s » ? Les favoris ne seront pas supprimés.</string>
 </resources>
