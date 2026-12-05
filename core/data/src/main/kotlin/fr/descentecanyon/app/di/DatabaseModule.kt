@@ -22,10 +22,12 @@ import fr.descentecanyon.app.data.local.catalog.dao.SearchIndexDao
 import fr.descentecanyon.app.data.local.catalog.dao.WatershedDao
 import fr.descentecanyon.app.data.local.user.UserDatabase
 import fr.descentecanyon.app.data.local.user.dao.CanyonNoteDao
+import fr.descentecanyon.app.data.local.user.dao.CanyonPdfDao
 import fr.descentecanyon.app.data.local.user.dao.DebitDao
 import fr.descentecanyon.app.data.local.user.dao.DebitSendDao
 import fr.descentecanyon.app.data.local.user.dao.DriveTimeDao
 import fr.descentecanyon.app.data.local.user.dao.FavoriteDao
+import fr.descentecanyon.app.data.local.user.dao.FavoriteFolderDao
 import fr.descentecanyon.app.data.local.user.dao.KeyValueDao
 import fr.descentecanyon.app.data.local.user.dao.LogbookDao
 import fr.descentecanyon.app.data.local.user.dao.MySiteReportDao
@@ -86,6 +88,10 @@ object DatabaseModule {
     @Provides fun provideForumUserDao(database: CatalogDatabase): ForumUserDao = database.forumUserDao()
 
     @Provides fun provideFavoriteDao(database: UserDatabase): FavoriteDao = database.favoriteDao()
+
+    @Provides fun provideFavoriteFolderDao(database: UserDatabase): FavoriteFolderDao = database.favoriteFolderDao()
+
+    @Provides fun provideCanyonPdfDao(database: UserDatabase): CanyonPdfDao = database.canyonPdfDao()
 
     @Provides
     fun providePendingDebitSubmissionDao(database: UserDatabase): PendingDebitSubmissionDao = database.pendingDebitSubmissionDao()

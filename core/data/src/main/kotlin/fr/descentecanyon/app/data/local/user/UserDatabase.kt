@@ -7,10 +7,12 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import fr.descentecanyon.app.data.local.user.dao.CanyonNoteDao
+import fr.descentecanyon.app.data.local.user.dao.CanyonPdfDao
 import fr.descentecanyon.app.data.local.user.dao.DebitDao
 import fr.descentecanyon.app.data.local.user.dao.DebitSendDao
 import fr.descentecanyon.app.data.local.user.dao.DriveTimeDao
 import fr.descentecanyon.app.data.local.user.dao.FavoriteDao
+import fr.descentecanyon.app.data.local.user.dao.FavoriteFolderDao
 import fr.descentecanyon.app.data.local.user.dao.KeyValueDao
 import fr.descentecanyon.app.data.local.user.dao.LogbookDao
 import fr.descentecanyon.app.data.local.user.dao.MySiteReportDao
@@ -20,11 +22,14 @@ import fr.descentecanyon.app.data.local.user.dao.PlaceDao
 import fr.descentecanyon.app.data.local.user.dao.PlannedOutingDao
 import fr.descentecanyon.app.data.local.user.dao.RecentCanyonDao
 import fr.descentecanyon.app.data.local.user.dao.StayDao
+import fr.descentecanyon.app.data.local.user.entity.CanyonFavoriteFolderCrossRef
 import fr.descentecanyon.app.data.local.user.entity.CanyonNoteEntity
+import fr.descentecanyon.app.data.local.user.entity.CanyonPdfEntity
 import fr.descentecanyon.app.data.local.user.entity.DebitEntity
 import fr.descentecanyon.app.data.local.user.entity.DebitSendEntity
 import fr.descentecanyon.app.data.local.user.entity.DriveTimeEntity
 import fr.descentecanyon.app.data.local.user.entity.FavoriteEntity
+import fr.descentecanyon.app.data.local.user.entity.FavoriteFolderEntity
 import fr.descentecanyon.app.data.local.user.entity.KeyValueEntity
 import fr.descentecanyon.app.data.local.user.entity.LogbookEntryEntity
 import fr.descentecanyon.app.data.local.user.entity.MySiteReportEntity
@@ -58,12 +63,17 @@ import kotlinx.serialization.json.Json
         StayEntity::class,
         MySiteReportEntity::class,
         DebitSendEntity::class,
+        CanyonPdfEntity::class,
+        FavoriteFolderEntity::class,
+        CanyonFavoriteFolderCrossRef::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
 )
 abstract class UserDatabase : RoomDatabase() {
     abstract fun favoriteDao(): FavoriteDao
+    abstract fun favoriteFolderDao(): FavoriteFolderDao
+    abstract fun canyonPdfDao(): CanyonPdfDao
     abstract fun pendingDebitSubmissionDao(): PendingDebitSubmissionDao
     abstract fun debitDao(): DebitDao
     abstract fun photoDao(): PhotoDao
@@ -301,6 +311,37 @@ abstract class UserDatabase : RoomDatabase() {
             }
         }
 
+        /** Version 11: private canyon documents and custom favorite folders. */
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `canyon_pdfs` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`serverPdfId` TEXT NOT NULL, `canyonId` INTEGER NOT NULL, `fileName` TEXT NOT NULL, " +
+                        "`fileSize` INTEGER NOT NULL, `localPath` TEXT, `remoteUrl` TEXT NOT NULL, " +
+                        "`uploadedAt` INTEGER NOT NULL, `mimeType` TEXT NOT NULL, `isDownloaded` INTEGER NOT NULL, " +
+                        "`uploaderId` TEXT)",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_canyon_pdfs_canyonId` ON `canyon_pdfs` (`canyonId`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_canyon_pdfs_serverPdfId` ON `canyon_pdfs` (`serverPdfId`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `favorite_folders` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`name` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `canyon_favorite_folder_cross_ref` " +
+                        "(`canyonId` INTEGER NOT NULL, `folderId` INTEGER NOT NULL, PRIMARY KEY(`canyonId`, `folderId`))",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_canyon_favorite_folder_cross_ref_folderId` " +
+                        "ON `canyon_favorite_folder_cross_ref` (`folderId`)",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_canyon_favorite_folder_cross_ref_canyonId` " +
+                        "ON `canyon_favorite_folder_cross_ref` (`canyonId`)",
+                )
+            }
+        }
+
         /** Migrations of the user database, oldest first. */
         val MIGRATIONS = arrayOf<Migration>(
             MIGRATION_1_2,
@@ -312,6 +353,7 @@ abstract class UserDatabase : RoomDatabase() {
             MIGRATION_7_8,
             MIGRATION_8_9,
             MIGRATION_9_10,
+            MIGRATION_10_11,
         )
 
         /** Key of the single outing of version 5. */

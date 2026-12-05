@@ -4,7 +4,10 @@ import android.app.Application
 import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
+import fr.descentecanyon.app.data.local.user.entity.CanyonFavoriteFolderCrossRef
+import fr.descentecanyon.app.data.local.user.entity.CanyonPdfEntity
 import fr.descentecanyon.app.data.local.user.entity.DebitSendEntity
+import fr.descentecanyon.app.data.local.user.entity.FavoriteFolderEntity
 import fr.descentecanyon.app.data.local.user.entity.MySiteReportEntity
 import fr.descentecanyon.app.data.local.user.entity.RecentCanyonEntity
 import fr.descentecanyon.app.domain.model.LogbookDebit
@@ -395,6 +398,44 @@ class UserDatabaseMigrationTest {
             database.openHelper.readableDatabase.query("SELECT name FROM sqlite_master WHERE name = 'daily_weather'").use { cursor ->
                 assertEquals(0, cursor.count)
             }
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun `version 11 keeps existing favorites and gains private canyon documents and favorite folders`() = runTest {
+        createDatabase(schemaVersion = 10) { db ->
+            db.insert("favorites", null, values("canyonId" to 26, "addedAt" to 5_000L))
+        }
+
+        val database = Room.databaseBuilder(context, UserDatabase::class.java, TEST_DATABASE)
+            .addMigrations(*UserDatabase.MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            assertEquals(listOf(26), database.favoriteDao().observeIds().first())
+
+            database.canyonPdfDao().insertOrUpdatePdf(
+                CanyonPdfEntity(
+                    serverPdfId = "pdf_1",
+                    canyonId = 26,
+                    fileName = "topo.pdf",
+                    fileSize = 1024L,
+                    localPath = "/tmp/topo.pdf",
+                    remoteUrl = "https://example.com/topo.pdf",
+                    uploadedAt = 1_000L,
+                    mimeType = "application/pdf",
+                    isDownloaded = true,
+                    uploaderId = "device-1",
+                ),
+            )
+            assertEquals(listOf("topo.pdf"), database.canyonPdfDao().getPdfsForCanyon(26).first().map { it.fileName })
+
+            val folderId = database.favoriteFolderDao().insertFolder(FavoriteFolderEntity(name = "Vercors", createdAt = 2_000L)).toInt()
+            database.favoriteFolderDao().addCanyonToFolder(CanyonFavoriteFolderCrossRef(canyonId = 26, folderId = folderId))
+            assertEquals(listOf("Vercors"), database.favoriteFolderDao().getAllFolders().first().map { it.name })
+            assertEquals(listOf(folderId), database.favoriteFolderDao().getFolderIdsForCanyon(26).first())
         } finally {
             database.close()
         }

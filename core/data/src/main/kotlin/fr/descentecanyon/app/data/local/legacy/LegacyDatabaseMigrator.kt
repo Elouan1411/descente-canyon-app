@@ -6,8 +6,11 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.withTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
 import fr.descentecanyon.app.data.local.user.UserDatabase
+import fr.descentecanyon.app.data.local.user.entity.CanyonFavoriteFolderCrossRef
+import fr.descentecanyon.app.data.local.user.entity.CanyonPdfEntity
 import fr.descentecanyon.app.data.local.user.entity.DebitEntity
 import fr.descentecanyon.app.data.local.user.entity.FavoriteEntity
+import fr.descentecanyon.app.data.local.user.entity.FavoriteFolderEntity
 import fr.descentecanyon.app.data.local.user.entity.KeyValueEntity
 import fr.descentecanyon.app.data.local.user.entity.PendingDebitSubmissionEntity
 import fr.descentecanyon.app.data.local.user.entity.PhotoEntity
@@ -15,8 +18,17 @@ import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** What was carried over from the single database of app versions <= 2.2. */
-data class LegacyMigrationReport(val favorites: Int, val pendingSubmissions: Int, val debits: Int, val photos: Int, val keyValues: Int)
+/** What was carried over from the single database of app versions <= 2.2 (including fork v2.x). */
+data class LegacyMigrationReport(
+    val favorites: Int,
+    val pendingSubmissions: Int,
+    val debits: Int,
+    val photos: Int,
+    val keyValues: Int,
+    val canyonPdfs: Int = 0,
+    val favoriteFolders: Int = 0,
+    val favoriteFolderMappings: Int = 0,
+)
 
 /**
  * Moves the user data of the former single database (`descente_canyon_db`, Room versions 1 to 14,
@@ -44,6 +56,9 @@ class LegacyDatabaseMigrator @Inject constructor(
             userDatabase.debitDao().insertAll(snapshot.debits)
             userDatabase.photoDao().insertAll(snapshot.photos)
             userDatabase.keyValueDao().putAllIfAbsent(snapshot.keyValues)
+            userDatabase.canyonPdfDao().insertAllIfAbsent(snapshot.canyonPdfs)
+            userDatabase.favoriteFolderDao().insertFoldersIfAbsent(snapshot.favoriteFolders)
+            userDatabase.favoriteFolderDao().insertCrossRefsIfAbsent(snapshot.favoriteFolderMappings)
         }
         SQLiteDatabase.deleteDatabase(file)
 
@@ -53,6 +68,9 @@ class LegacyDatabaseMigrator @Inject constructor(
             debits = snapshot.debits.size,
             photos = snapshot.photos.size,
             keyValues = snapshot.keyValues.size,
+            canyonPdfs = snapshot.canyonPdfs.size,
+            favoriteFolders = snapshot.favoriteFolders.size,
+            favoriteFolderMappings = snapshot.favoriteFolderMappings.size,
         )
     }
 
@@ -60,9 +78,20 @@ class LegacyDatabaseMigrator @Inject constructor(
 
     private fun readSnapshot(db: SQLiteDatabase): LegacySnapshot {
         val tables = db.tableColumns()
+        val canyonColumns = tables["canyons"].orEmpty()
         return LegacySnapshot(
-            favorites = if ("isFavorite" in tables["canyons"].orEmpty()) {
-                db.rows("SELECT id FROM canyons WHERE isFavorite = 1") { FavoriteEntity(canyonId = int("id")!!) }
+            favorites = if ("isFavorite" in canyonColumns) {
+                val selectSql = if ("favoriteAddedAt" in canyonColumns) {
+                    "SELECT id, favoriteAddedAt FROM canyons WHERE isFavorite = 1"
+                } else {
+                    "SELECT id FROM canyons WHERE isFavorite = 1"
+                }
+                db.rows(selectSql) {
+                    FavoriteEntity(
+                        canyonId = int("id")!!,
+                        addedAt = long("favoriteAddedAt") ?: System.currentTimeMillis(),
+                    )
+                }
             } else {
                 emptyList()
             },
@@ -110,6 +139,34 @@ class LegacyDatabaseMigrator @Inject constructor(
                 val key = string("key")?.takeIf { it in CARRIED_OVER_KEYS } ?: return@rowsOf null
                 KeyValueEntity(key = key, value = string("value") ?: return@rowsOf null)
             },
+            canyonPdfs = db.rowsOf(tables, "canyon_pdfs") {
+                CanyonPdfEntity(
+                    id = long("id") ?: 0L,
+                    serverPdfId = string("serverPdfId") ?: return@rowsOf null,
+                    canyonId = int("canyonId") ?: return@rowsOf null,
+                    fileName = string("fileName") ?: return@rowsOf null,
+                    fileSize = long("fileSize") ?: 0L,
+                    localPath = string("localPath"),
+                    remoteUrl = string("remoteUrl") ?: return@rowsOf null,
+                    uploadedAt = long("uploadedAt") ?: System.currentTimeMillis(),
+                    mimeType = string("mimeType") ?: "application/pdf",
+                    isDownloaded = (int("isDownloaded") ?: 0) != 0,
+                    uploaderId = string("uploaderId"),
+                )
+            },
+            favoriteFolders = db.rowsOf(tables, "favorite_folders") {
+                FavoriteFolderEntity(
+                    id = int("id") ?: return@rowsOf null,
+                    name = string("name") ?: return@rowsOf null,
+                    createdAt = long("createdAt") ?: System.currentTimeMillis(),
+                )
+            },
+            favoriteFolderMappings = db.rowsOf(tables, "canyon_favorite_folder_cross_ref") {
+                CanyonFavoriteFolderCrossRef(
+                    canyonId = int("canyonId") ?: return@rowsOf null,
+                    folderId = int("folderId") ?: return@rowsOf null,
+                )
+            },
         )
     }
 
@@ -119,6 +176,9 @@ class LegacyDatabaseMigrator @Inject constructor(
         val debits: List<DebitEntity>,
         val photos: List<PhotoEntity>,
         val keyValues: List<KeyValueEntity>,
+        val canyonPdfs: List<CanyonPdfEntity>,
+        val favoriteFolders: List<FavoriteFolderEntity>,
+        val favoriteFolderMappings: List<CanyonFavoriteFolderCrossRef>,
     )
 
     companion object {

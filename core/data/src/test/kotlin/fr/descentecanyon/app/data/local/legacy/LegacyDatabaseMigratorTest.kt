@@ -106,6 +106,68 @@ class LegacyDatabaseMigratorTest {
         assertTrue(userDatabase.favoriteDao().observeIsFavorite(7).first())
     }
 
+    @Test
+    fun `legacy fork v2 database migrates canyon_pdfs and custom favorite folders without data loss`() = runTest {
+        createLegacyDatabase(schemaVersion = 14) { db ->
+            db.execSQL("ALTER TABLE `canyons` ADD COLUMN `favoriteAddedAt` INTEGER")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `canyon_pdfs` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`serverPdfId` TEXT NOT NULL, `canyonId` INTEGER NOT NULL, `fileName` TEXT NOT NULL, " +
+                    "`fileSize` INTEGER NOT NULL, `localPath` TEXT, `remoteUrl` TEXT NOT NULL, " +
+                    "`uploadedAt` INTEGER NOT NULL, `mimeType` TEXT NOT NULL, `isDownloaded` INTEGER NOT NULL, " +
+                    "`uploaderId` TEXT)",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `favorite_folders` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`name` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `canyon_favorite_folder_cross_ref` " +
+                    "(`canyonId` INTEGER NOT NULL, `folderId` INTEGER NOT NULL, PRIMARY KEY(`canyonId`, `folderId`))",
+            )
+            db.version = 19
+
+            db.insertCanyon(id = 42, isFavorite = true)
+            db.execSQL("UPDATE canyons SET favoriteAddedAt = 9999 WHERE id = 42")
+            db.insert(
+                "canyon_pdfs",
+                values(
+                    "id" to 10,
+                    "serverPdfId" to "pdf_legacy_1",
+                    "canyonId" to 42,
+                    "fileName" to "coupe.pdf",
+                    "fileSize" to 4096L,
+                    "localPath" to "/files/pdfs/42/pdf_legacy_1.pdf",
+                    "remoteUrl" to "https://blob.example/coupe.pdf",
+                    "uploadedAt" to 123456L,
+                    "mimeType" to "application/pdf",
+                    "isDownloaded" to 1,
+                    "uploaderId" to "install-uuid-1",
+                ),
+            )
+            db.insert("favorite_folders", values("id" to 3, "name" to "Alpes", "createdAt" to 5555L))
+            db.insert("canyon_favorite_folder_cross_ref", values("canyonId" to 42, "folderId" to 3))
+        }
+
+        val report = migrator.migrate()!!
+
+        assertEquals(1, report.favorites)
+        assertEquals(1, report.canyonPdfs)
+        assertEquals(1, report.favoriteFolders)
+        assertEquals(1, report.favoriteFolderMappings)
+
+        val migratedPdf = userDatabase.canyonPdfDao().getPdfByServerId("pdf_legacy_1")!!
+        assertEquals("coupe.pdf", migratedPdf.fileName)
+        assertEquals("/files/pdfs/42/pdf_legacy_1.pdf", migratedPdf.localPath)
+        assertTrue(migratedPdf.isDownloaded)
+        assertEquals("install-uuid-1", migratedPdf.uploaderId)
+
+        val migratedFolders = userDatabase.favoriteFolderDao().getAllFolders().first()
+        assertEquals(listOf("Alpes"), migratedFolders.map { it.name })
+        assertEquals(listOf(3), userDatabase.favoriteFolderDao().getFolderIdsForCanyon(42).first())
+        assertFalse(migrator.hasLegacyDatabase())
+    }
+
     /** Creates the legacy file with the exact tables Room generated for [schemaVersion]. */
     private fun createLegacyDatabase(schemaVersion: Int, fill: (SQLiteDatabase) -> Unit) {
         val schemaClass = if (schemaVersion <= 8) "AppDatabase" else "DescenteCanyonDatabase"
