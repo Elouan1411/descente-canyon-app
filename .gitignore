@@ -26,8 +26,10 @@ __pycache__/
 catboost_info/
 logs/
 
-# Node tooling (tools/overlay-merge)
+# Node tooling (tools/overlay-merge, backend)
 node_modules/
+backend/.next/
+backend/.env*
 
 # Local secrets
 .env-proton
